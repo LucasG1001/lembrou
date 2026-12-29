@@ -34,6 +34,7 @@ import tech.gomeslab.lembrou.core.ui.components.ValueRow
 import tech.gomeslab.lembrou.feature.alert.data.AlertSync
 import tech.gomeslab.lembrou.feature.alert.ui.open
 import tech.gomeslab.lembrou.feature.alert.ui.soundSettings
+import tech.gomeslab.lembrou.feature.backup.ui.BackupGroup
 import tech.gomeslab.lembrou.feature.reminder.domain.text
 import tech.gomeslab.lembrou.feature.settings.data.Settings
 import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
@@ -113,6 +114,7 @@ fun SettingsScreen(onBack: () -> Unit, onCheck: () -> Unit, onCategories: () -> 
                 })
             }
         }
+        BackupGroup()
     }
 
     picking?.let { moment ->

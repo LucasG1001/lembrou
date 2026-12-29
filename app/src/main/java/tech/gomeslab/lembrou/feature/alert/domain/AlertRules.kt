@@ -1,5 +1,10 @@
+@file:UseSerializers(LocalTimeSerializer::class)
+
 package tech.gomeslab.lembrou.feature.alert.domain
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import tech.gomeslab.lembrou.core.data.LocalTimeSerializer
 import tech.gomeslab.lembrou.feature.calendar.domain.Holiday
 import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
@@ -10,6 +15,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
+@Serializable
 data class AlertPrefs(
     val nagMinutes: Int = 10,
     val quietOn: Boolean = true,

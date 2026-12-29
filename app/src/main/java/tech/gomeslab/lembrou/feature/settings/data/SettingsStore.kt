@@ -27,6 +27,7 @@ import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Serializable
 data class Settings(
     val alerts: AlertPrefs = AlertPrefs(),
     val times: DayTimes = DayTimes(),

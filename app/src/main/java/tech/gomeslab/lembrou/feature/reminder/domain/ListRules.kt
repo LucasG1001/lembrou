@@ -1,5 +1,10 @@
+@file:UseSerializers(LocalTimeSerializer::class)
+
 package tech.gomeslab.lembrou.feature.reminder.domain
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import tech.gomeslab.lembrou.core.data.LocalTimeSerializer
 import tech.gomeslab.lembrou.feature.calendar.domain.Holiday
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -29,6 +34,7 @@ fun sections(reminders: List<Reminder>, holidays: List<Holiday>, now: LocalDateT
 }
 
 /** O que "cedo", "à tarde" e "à noite" querem dizer para a pessoa. */
+@Serializable
 data class DayTimes(
     val morning: LocalTime = LocalTime.of(8, 0),
     val afternoon: LocalTime = LocalTime.of(14, 0),

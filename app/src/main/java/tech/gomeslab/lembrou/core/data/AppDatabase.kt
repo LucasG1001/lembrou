@@ -8,6 +8,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.serialization.json.Json
+import tech.gomeslab.lembrou.feature.backup.data.BackupDao
 import tech.gomeslab.lembrou.feature.reminder.data.ReminderDao
 import tech.gomeslab.lembrou.feature.reminder.domain.Category
 import tech.gomeslab.lembrou.feature.reminder.domain.DoneEntry
@@ -30,6 +31,7 @@ class Converters {
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun reminders(): ReminderDao
+    abstract fun backup(): BackupDao
 
     companion object {
         private const val NAME = "lembrou.db"
