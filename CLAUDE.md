@@ -11,14 +11,15 @@ Este arquivo orienta o Claude Code (claude.ai/code) ao trabalhar neste repositó
 ```bash
 ./gradlew assembleDebug testDebugUnitTest lintDebug   # compila, testes de regras (JVM) e lint
 ./gradlew assembleDebugAndroidTest                    # testes de aparelho, na versão de teste:
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install --user 0 -r app/build/outputs/apk/debug/app-debug.apk
+adb install --user 0 -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w tech.gomeslab.lembrou.debug.test/androidx.test.runner.AndroidJUnitRunner
 adb shell am instrument -w -e sample true -e class tech.gomeslab.lembrou.SampleData tech.gomeslab.lembrou.debug.test/androidx.test.runner.AndroidJUnitRunner   # só preenche exemplos
 ./gradlew assembleRelease                             # versão de uso
 ```
 
 - `tech.gomeslab.lembrou` é a versão de uso, com lembretes reais: nunca limpar, desinstalar nem testar nela. `tech.gomeslab.lembrou.debug` ("Lembrou teste") é a dos testes, que apagam os dados dela. No fim, `adb shell pm clear tech.gomeslab.lembrou.debug`, senão os exemplos ficam tocando no celular.
+- O celular tem um segundo perfil (Pasta Segura) que o adb não acessa: `install`, `pm list` e `pm uninstall` levam `--user 0`.
 - **Não** usar `connectedDebugAndroidTest`: desinstala o app no fim e leva junto as permissões.
 - As duas são assinadas com a chave de debug deste PC. Trocar de chave obriga a desinstalar, o que apaga os dados.
 

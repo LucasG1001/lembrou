@@ -26,8 +26,10 @@ Com o celular ligado por USB e a depuração ativada:
 
 ```bash
 ./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+adb install --user 0 -r app/build/outputs/apk/release/app-release.apk
 ```
+
+O `--user 0` instala só no perfil principal, sem tocar na Pasta Segura da Samsung. Instalar por cima mantém os lembretes.
 
 A versão de uso é assinada com a chave de debug deste PC (`~/.android/debug.keystore`). Guarde esse arquivo: sem ele, só dá para atualizar desinstalando antes, o que apaga os lembretes. Antes de trocar de PC ou de celular, salve uma cópia de segurança em Ajustes.
 
