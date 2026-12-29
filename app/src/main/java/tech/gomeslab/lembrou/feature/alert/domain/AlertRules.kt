@@ -49,9 +49,14 @@ fun AlertPrefs.afterQuiet(at: Instant, zone: ZoneId): Instant {
     return day.atTime(quietEnd).atZone(zone).toInstant()
 }
 
-private fun Reminder.next(handled: Instant, prefs: AlertPrefs, zone: ZoneId): Next {
+private fun Reminder.next(handled: Instant, now: Instant, prefs: AlertPrefs, zone: ZoneId): Next {
     val ring = ringsAt.atZone(zone).toInstant()
-    if (ring <= handled) return Next(prefs.afterQuiet(handled.plusSeconds(prefs.nagMinutes * 60L), zone), AlertKind.NAG)
+    if (ring <= handled) {
+        val nag = prefs.afterQuiet(handled.plusSeconds(prefs.nagMinutes * 60L), zone)
+        val awake = prefs.afterQuiet(now, zone)
+        // Venceu com o celular desligado e ele voltou de madrugada: também espera a manhã.
+        return Next(if (nag <= now && awake > now) awake else nag, AlertKind.NAG)
+    }
     val early = if (snoozedUntil != null) null else early.map { ring.minusSeconds(it * 60L) }.filter { it > handled }.minOrNull()
     return if (early != null && early < ring) Next(early, AlertKind.EARLY) else Next(ring, AlertKind.DUE)
 }
@@ -59,7 +64,7 @@ private fun Reminder.next(handled: Instant, prefs: AlertPrefs, zone: ZoneId): Ne
 fun planRound(reminders: List<Reminder>, now: Instant, prefs: AlertPrefs, zone: ZoneId): Round {
     val open = reminders.filter { it.completedAt == null }
     // Relógio atrasado pela pessoa: o que foi tratado "no futuro" conta como tratado agora.
-    val next = open.associateWith { it.next(minOf(Instant.ofEpochMilli(it.handledAt), now), prefs, zone) }
+    val next = open.associateWith { it.next(minOf(Instant.ofEpochMilli(it.handledAt), now), now, prefs, zone) }
     val sounding = next.values.any { it.at <= now }
     // Com o som já tocando, a repetição que viria logo depois entra na mesma rodada, para não tocar picado.
     val soon = if (sounding && prefs.afterQuiet(now, zone) == now) now.plusSeconds(prefs.nagMinutes * 30L) else now
@@ -75,7 +80,7 @@ fun planRound(reminders: List<Reminder>, now: Instant, prefs: AlertPrefs, zone: 
         }
     }
     val sounded = alerts.map { it.reminder }.toSet()
-    val after = open.map { if (it in sounded) it.next(now, prefs, zone) else next.getValue(it) }
+    val after = open.map { if (it in sounded) it.next(now, now, prefs, zone) else next.getValue(it) }
     return Round(
         alerts.sortedBy { it.reminder.ringsAt },
         after.filter { it.kind != AlertKind.NAG }.minOfOrNull { it.at },

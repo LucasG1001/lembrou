@@ -52,6 +52,15 @@ class AlertRulesTest {
     }
 
     @Test
+    fun `repeticao que venceu com o celular desligado nao toca de madrugada`() {
+        val item = reminder("2026-12-29T21:00", handled = "2026-12-29T21:45")
+        val round = round("2026-12-30T00:23", item)
+        assertTrue(round.alerts.isEmpty())
+        assertEquals(instant("2026-12-30T07:00"), round.nextNag)
+        assertEquals(listOf(1L to AlertKind.NAG), round("2026-12-30T07:00", item).kinds())
+    }
+
+    @Test
     fun `primeiro aviso toca mesmo de madrugada`() {
         val round = round("2026-12-30T03:00", reminder("2026-12-30T03:00", handled = "2026-12-29T10:00"))
         assertEquals(listOf(1L to AlertKind.DUE), round.kinds())

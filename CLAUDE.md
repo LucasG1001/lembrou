@@ -48,9 +48,10 @@ As entidades do Room (`reminder/domain/Model.kt`) **são** os modelos de domíni
 - `AlertSync.sync()` é a única rodada: compara banco e relógio, arma alarmes, mostra e tira notificações, atualiza o widget. Não depende de quem chamou. Toda mudança em lembrete, categoria ou ajuste termina nela (`RemindersChanged`).
 - `handledAt` diz até quando tudo já foi avisado; `planRound` decide o resto. Só é gravado **depois** de mostrar: se o processo morrer no meio, toca de novo em vez de se perder.
 - Um alarme por motivo (`Slot`). O próximo lembrete novo usa `setAlarmClock`, o mais garantido; o resto, `setExactAndAllowWhileIdle`. `SAFETY` é armado antes de cada rodada, ainda no receiver, e só sai quando ela termina bem.
-- O primeiro aviso toca mesmo de madrugada; a pausa da noite segura só as repetições. Uma rodada toca um som, por mais avisos que tenha.
+- O primeiro aviso toca mesmo de madrugada; a pausa da noite segura só as repetições, também a que venceu com o celular desligado. Uma rodada toca um som, por mais avisos que tenha.
 - Banco e ajustes ficam no armazenamento liberado antes do primeiro desbloqueio, e os receivers são `directBootAware`: o aviso sai mesmo se o celular reiniciar de madrugada. Nada nesse caminho pode usar o armazenamento comum.
 - O app respeita silencioso e Não perturbe, por decisão do usuário. Som e vibração do canal não mudam por código depois de instalado.
+- `AlertSimulationTest` vive semanas de uso ao acaso andando só pelos alarmes armados. Mudou `planRound`: rode uma vez com 1500 celulares em vez de 100 (uns 40 s).
 
 Armadilhas do Android que já custaram um erro:
 - Cancelar o resumo de um grupo cancela as notificações dele. O resumo fica até a última ser respondida.
