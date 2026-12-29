@@ -3,4 +3,10 @@
     <style name="Theme.Lembrou" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
     </style>
+    <!-- Só uma folha por cima do que estiver aberto. -->
+    <style name="Theme.Lembrou.Sheet">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

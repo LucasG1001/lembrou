@@ -28,9 +28,9 @@ import tech.gomeslab.lembrou.core.ui.components.Choice
 import tech.gomeslab.lembrou.core.ui.components.Choices
 import tech.gomeslab.lembrou.core.ui.components.DateDialog
 import tech.gomeslab.lembrou.core.ui.components.Field
+import tech.gomeslab.lembrou.core.ui.components.Group
 import tech.gomeslab.lembrou.core.ui.components.IconAction
 import tech.gomeslab.lembrou.core.ui.components.Magnet
-import tech.gomeslab.lembrou.core.ui.components.SectionTitle
 import tech.gomeslab.lembrou.core.ui.components.TimeDialog
 import tech.gomeslab.lembrou.core.ui.components.ValueRow
 import tech.gomeslab.lembrou.core.ui.theme.Space
@@ -77,7 +77,7 @@ fun DraftFields(draft: Draft, onChange: (Draft) -> Unit, categories: List<Catego
 
     Group("Quando") {
         Choices {
-            createOptions(now, times).forEach { option ->
+            createOptions(now, times, draft.date).forEach { option ->
                 Choice(option.label, draft.date == option.at.toLocalDate() && draft.time == option.at.toLocalTime(), {
                     onChange(draft.copy(date = option.at.toLocalDate(), time = option.at.toLocalTime()))
                 })
@@ -107,12 +107,6 @@ fun DraftFields(draft: Draft, onChange: (Draft) -> Unit, categories: List<Catego
         Picking.UNTIL -> DateDialog(draft.repeat?.until ?: (draft.date ?: today).plusMonths(1), draft.date ?: today, { day -> onChange(draft.copy(repeat = draft.repeat?.copy(until = day))); dismiss() }, dismiss)
         null -> Unit
     }
-}
-
-@Composable
-private fun Group(title: String, content: @Composable () -> Unit) = Column(Modifier.padding(top = Space.sm), Arrangement.spacedBy(Space.md)) {
-    SectionTitle(title)
-    content()
 }
 
 private fun RepeatUnit.label() = when (this) {

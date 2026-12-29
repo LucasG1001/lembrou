@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -24,6 +25,8 @@ import tech.gomeslab.lembrou.feature.reminder.domain.DraftProblem
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import tech.gomeslab.lembrou.feature.reminder.domain.problem
 import tech.gomeslab.lembrou.feature.reminder.domain.toDraft
+import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
+import java.time.LocalDate
 import java.time.LocalDateTime
 import javax.inject.Inject
 
@@ -42,6 +45,7 @@ class EditViewModel @Inject constructor(
     private val handle: SavedStateHandle,
     private val repository: ReminderRepository,
     private val clock: AppClock,
+    private val settings: SettingsStore,
     @AppScope private val appScope: CoroutineScope,
 ) : ViewModel() {
     private val route = handle.toRoute<EditRoute>()
@@ -56,15 +60,24 @@ class EditViewModel @Inject constructor(
         viewModelScope.launch {
             val reminder = if (route.id == 0L) null else repository.reminder(route.id)
             original.value = reminder
-            first.value = reminder?.toDraft() ?: Draft(route.title)
+            first.value = reminder?.toDraft() ?: newDraft()
             // O texto digitado sobrevive ao Android encerrar o app em segundo plano.
             draft.value = handle.get<String>(DRAFT)?.let { Json.decodeFromString(Draft.serializer(), it) } ?: first.value
         }
     }
 
-    val state = combine(draft.filterNotNull(), original, repository.categories, clock.minutes, tried) { draft, original, categories, _, tried ->
+    /** Vindo do calendário, o dia já está escolhido. A hora sugerida é "cedo", se ainda não passou. */
+    private suspend fun newDraft(): Draft {
+        val day = route.date.ifEmpty { null }?.let(LocalDate::parse) ?: return Draft(route.title)
+        val morning = settings.settings.first().times.morning
+        return Draft(route.title, date = day, time = morning.takeIf { day.atTime(it) > clock.now() })
+    }
+
+    private val times = combine(clock.minutes, settings.settings) { _, settings -> settings.times }
+
+    val state = combine(draft.filterNotNull(), original, repository.categories, times, tried) { draft, original, categories, times, tried ->
         val now = clock.now()
-        EditState(draft, original, draft != first.value, categories, now, DayTimes(), if (tried) draft.problem(now, original) else null)
+        EditState(draft, original, draft != first.value, categories, now, times, if (tried) draft.problem(now, original) else null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun change(value: Draft) {

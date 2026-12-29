@@ -1,5 +1,7 @@
 package tech.gomeslab.lembrou
 
+import android.Manifest
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
@@ -8,19 +10,35 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.gomeslab.lembrou.core.data.AppDatabase
+import tech.gomeslab.lembrou.feature.alert.alertEntry
 import tech.gomeslab.lembrou.feature.reminder.domain.DoneEntry
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import tech.gomeslab.lembrou.feature.reminder.domain.Repeat
 import tech.gomeslab.lembrou.feature.reminder.domain.RepeatUnit
+import tech.gomeslab.lembrou.feature.settings.data.Settings
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 private const val FIRST_CATEGORIES = 5
 
+fun shell(command: String) = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).let {
+    ParcelFileDescriptor.AutoCloseInputStream(it).use { out -> out.readBytes() }
+}
+
+/** O que a pessoa liberaria no primeiro uso. */
+fun allowAlerts() {
+    val name = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+    InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(name, Manifest.permission.POST_NOTIFICATIONS)
+    shell("dumpsys deviceidle whitelist +$name")
+}
+
 /** Troca tudo o que há no app de teste (.debug) pelos mesmos exemplos de sempre. */
 fun fillSamples() = runBlocking {
-    val db = AppDatabase.open(InstrumentationRegistry.getInstrumentation().targetContext)
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    allowAlerts()
+    context.alertEntry.settings().update { Settings() }
+    val db = AppDatabase.open(context)
     val dao = db.reminders()
     dao.openNow().forEach { dao.delete(it) }
     dao.done(Int.MAX_VALUE).first().forEach { dao.deleteDone(it.id) }

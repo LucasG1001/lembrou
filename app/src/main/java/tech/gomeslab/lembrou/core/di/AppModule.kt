@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import tech.gomeslab.lembrou.core.data.AppDatabase
+import tech.gomeslab.lembrou.feature.alert.data.AlertSync
 import tech.gomeslab.lembrou.feature.reminder.data.RemindersChanged
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -32,5 +33,5 @@ object AppModule {
     fun appScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Provides
-    fun remindersChanged(): RemindersChanged = RemindersChanged { }
+    fun remindersChanged(alerts: AlertSync): RemindersChanged = RemindersChanged { alerts.sync() }
 }

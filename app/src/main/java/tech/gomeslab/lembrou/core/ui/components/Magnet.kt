@@ -1,5 +1,7 @@
 package tech.gomeslab.lembrou.core.ui.components
 
+import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,14 +21,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withTranslation
 import tech.gomeslab.lembrou.core.ui.theme.PlainMagnet
 import tech.gomeslab.lembrou.core.ui.theme.Sizes
 import tech.gomeslab.lembrou.core.ui.theme.edge
@@ -84,6 +91,18 @@ fun MagnetShape.path(s: Float): Path = when (this) {
         cubicTo(s * .3f, s, s * .13f, s * .83f, s * .13f, s * .62f)
         cubicTo(s * .13f, s * .4f, s * .38f, s * .2f, s * .5f, 0f)
         close()
+    }
+}
+
+/** O mesmo ímã como imagem, para onde o Compose não chega: notificação e widget. */
+fun magnetBitmap(category: Category?, size: Int): Bitmap {
+    val face = category?.color?.face ?: PlainMagnet
+    val depth = size * DEPTH
+    val path = (category?.shape ?: MagnetShape.CIRCLE).path(size - depth).asAndroidPath()
+    return createBitmap(size, size).applyCanvas {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        withTranslation(depth / 2, depth) { drawPath(path, paint.apply { color = face.edge.toArgb() }) }
+        withTranslation(depth / 2) { drawPath(path, paint.apply { color = face.toArgb() }) }
     }
 }
 

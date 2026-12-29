@@ -22,6 +22,14 @@ interface ReminderDao {
     @Query("SELECT * FROM Reminder WHERE id = :id")
     suspend fun reminder(id: Long): Reminder?
 
+    /** Só o que tocou muda, e só esta coluna: a pessoa pode estar mexendo no lembrete ao mesmo tempo. */
+    @Query("UPDATE Reminder SET handledAt = :now WHERE id IN (:ids)")
+    suspend fun markHandled(ids: List<Long>, now: Long): Int
+
+    /** Relógio voltou no tempo: o que foi tratado "no futuro" passa a contar como tratado agora. */
+    @Query("UPDATE Reminder SET handledAt = :now WHERE handledAt > :now")
+    suspend fun clampHandled(now: Long): Int
+
     @Insert
     suspend fun insert(reminder: Reminder): Long
 
@@ -36,6 +44,9 @@ interface ReminderDao {
 
     @Query("SELECT * FROM Category ORDER BY position, id")
     fun categories(): Flow<List<Category>>
+
+    @Query("SELECT * FROM Category")
+    suspend fun categoriesNow(): List<Category>
 
     @Query("SELECT * FROM Category WHERE id = :id")
     suspend fun category(id: Long): Category?

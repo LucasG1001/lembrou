@@ -8,6 +8,7 @@ import tech.gomeslab.lembrou.feature.alert.domain.AlertKind
 import tech.gomeslab.lembrou.feature.alert.domain.AlertPrefs
 import tech.gomeslab.lembrou.feature.alert.domain.Round
 import tech.gomeslab.lembrou.feature.alert.domain.afterQuiet
+import tech.gomeslab.lembrou.feature.alert.domain.planHoliday
 import tech.gomeslab.lembrou.feature.alert.domain.planRound
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import java.time.LocalTime
@@ -118,5 +119,32 @@ class AlertRulesTest {
         assertEquals(instant("2026-12-29T14:00"), nap.afterQuiet(instant("2026-12-29T13:00"), SP))
         assertEquals(instant("2026-12-29T14:00"), nap.afterQuiet(instant("2026-12-29T14:00"), SP))
         assertEquals(instant("2026-12-29T23:00"), AlertPrefs(quietOn = false).afterQuiet(instant("2026-12-29T23:00"), SP))
+    }
+
+    @Test
+    fun `atraso e contado de quando devia tocar`() {
+        assertEquals(instant("2026-12-29T09:00"), round("2026-12-29T13:00", reminder("2026-12-29T09:00", handled = "2026-12-28T10:00")).alerts.single().at)
+        assertEquals(instant("2026-12-29T09:10"), round("2026-12-29T09:14", reminder("2026-12-29T09:00", handled = "2026-12-29T09:00")).alerts.single().at)
+    }
+
+    @Test
+    fun `feriado avisa uma vez na vespera`() {
+        val eight = LocalTime.of(8, 0)
+        val before = planHoliday(at("2027-04-20T07:59"), day("2027-03-26"), eight)
+        assertNull(before.alert)
+        assertEquals(at("2027-04-20T08:00"), before.next)
+        val eve = planHoliday(at("2027-04-20T08:00"), day("2027-03-26"), eight)
+        assertEquals("Tiradentes", eve.alert?.name)
+        assertEquals(at("2027-04-30T08:00"), eve.next)
+        assertNull(planHoliday(at("2027-04-20T15:00"), day("2027-04-21"), eight).alert)
+    }
+
+    @Test
+    fun `feriado com o celular desligado na vespera avisa no dia e depois passa`() {
+        val eight = LocalTime.of(8, 0)
+        assertEquals("Tiradentes", planHoliday(at("2027-04-21T10:00"), null, eight).alert?.name)
+        assertNull(planHoliday(at("2027-04-22T10:00"), null, eight).alert)
+        // Carnaval: segunda e terça, um aviso em cada véspera.
+        assertEquals(at("2027-02-08T08:00"), planHoliday(at("2027-02-07T08:00"), day("2027-01-01"), eight).next)
     }
 }

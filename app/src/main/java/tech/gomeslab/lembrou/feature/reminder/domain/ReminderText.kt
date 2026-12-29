@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -40,9 +41,11 @@ fun LocalDate.text(today: LocalDate): String = when (this) {
 
 fun LocalDate.fullText(today: LocalDate): String = "${dayOfWeek.text}, ${dayText(today)}"
 
+fun YearMonth.text(): String = "${MONTHS[monthValue - 1]} de $year"
+
 fun LocalDateTime.text(today: LocalDate): String = "${toLocalDate().text(today)}, ${toLocalTime().text()}"
 
-private fun plural(count: Long, one: String, many: String) = if (count == 1L) "1 $one" else "$count $many"
+fun plural(count: Long, one: String, many: String) = if (count == 1L) "1 $one" else "$count $many"
 
 private fun span(from: LocalDateTime, to: LocalDateTime): String {
     val minutes = Duration.between(from, to).toMinutes()

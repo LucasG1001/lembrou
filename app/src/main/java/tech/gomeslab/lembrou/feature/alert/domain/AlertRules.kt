@@ -1,8 +1,12 @@
 package tech.gomeslab.lembrou.feature.alert.domain
 
+import tech.gomeslab.lembrou.feature.calendar.domain.Holiday
+import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import tech.gomeslab.lembrou.feature.reminder.domain.ringsAt
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -16,7 +20,8 @@ data class AlertPrefs(
 /** EARLY: antecipado, toca uma vez. DUE: chegou a hora. NAG: ninguém respondeu ainda. */
 enum class AlertKind { EARLY, DUE, NAG }
 
-data class Alert(val reminder: Reminder, val kind: AlertKind)
+/** `at` é quando devia tocar; comparado com agora, dá o atraso. */
+data class Alert(val reminder: Reminder, val kind: AlertKind, val at: Instant)
 
 /**
  * O que toca agora e quando acordar de novo. Avisos novos e repetições têm alarmes separados: um atraso
@@ -56,11 +61,11 @@ fun planRound(reminders: List<Reminder>, now: Instant, prefs: AlertPrefs, zone: 
     val alerts = next.mapNotNull { (reminder, step) ->
         val ring = reminder.ringsAt.atZone(zone).toInstant()
         when {
-            step.kind == AlertKind.NAG -> Alert(reminder, AlertKind.NAG).takeIf { step.at <= soon }
+            step.kind == AlertKind.NAG -> Alert(reminder, AlertKind.NAG, step.at).takeIf { step.at <= soon }
             step.at > now -> null
             // Celular desligado durante o antecipado e a hora: só interessa que já venceu.
-            ring <= now -> Alert(reminder, AlertKind.DUE)
-            else -> Alert(reminder, step.kind)
+            ring <= now -> Alert(reminder, AlertKind.DUE, ring)
+            else -> Alert(reminder, step.kind, step.at)
         }
     }
     val sounded = alerts.map { it.reminder }.toSet()
@@ -70,4 +75,16 @@ fun planRound(reminders: List<Reminder>, now: Instant, prefs: AlertPrefs, zone: 
         after.filter { it.kind != AlertKind.NAG }.minOfOrNull { it.at },
         after.filter { it.kind == AlertKind.NAG }.minOfOrNull { it.at },
     )
+}
+
+/** O feriado a avisar agora e quando avisar do seguinte. */
+data class HolidayRound(val alert: Holiday?, val next: LocalDateTime?)
+
+/** Um aviso por feriado, na véspera. Celular desligado na véspera ainda avisa no próprio dia. */
+fun planHoliday(now: LocalDateTime, told: LocalDate?, time: LocalTime): HolidayRound {
+    val today = now.toLocalDate()
+    val ahead = holidaysBetween(today, today.plusYears(1)).filter { told == null || it.date > told }.distinctBy { it.date }
+    fun Holiday.notice() = date.minusDays(1).atTime(time)
+    val alert = ahead.firstOrNull()?.takeIf { it.notice() <= now }
+    return HolidayRound(alert, ahead.firstOrNull { it != alert }?.notice())
 }

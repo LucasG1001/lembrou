@@ -1,16 +1,22 @@
 package tech.gomeslab.lembrou
 
+import android.content.Intent
+import android.os.SystemClock
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
@@ -19,10 +25,22 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
+import tech.gomeslab.lembrou.feature.alert.alertEntry
+import tech.gomeslab.lembrou.feature.alert.data.Notifier
+import tech.gomeslab.lembrou.feature.alert.ui.SnoozeActivity
+import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
+import tech.gomeslab.lembrou.feature.reminder.domain.capitalized
+import tech.gomeslab.lembrou.feature.reminder.domain.fullText
+import tech.gomeslab.lembrou.feature.reminder.domain.text
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** Usa o app de teste como uma pessoa usaria. Troca os dados dele pelos exemplos antes de cada caso. */
 @RunWith(AndroidJUnit4::class)
@@ -54,7 +72,19 @@ class ScreensTest {
         val target = ui.onAllNodes(what and hasClickAction()).onFirst()
         // Só rola quem está numa página com rolagem; o teclado fechando pode ter coberto o botão.
         runCatching { target.performScrollTo() }
+        if (shown(hasSetTextAction() and isFocused())) settle(target)
         target.performClick()
+    }
+
+    /** O teclado abre e fecha fora do relógio do teste e empurra a tela: só toca no que já parou. */
+    private fun settle(target: SemanticsNodeInteraction) {
+        var place = Rect.Zero
+        var since = 0L
+        waitFor("Não parou de se mexer") {
+            val now = target.fetchSemanticsNode().boundsInWindow
+            if (now != place) { place = now; since = SystemClock.uptimeMillis() }
+            SystemClock.uptimeMillis() - since > STILL
+        }
     }
     private fun press(text: String) = press(hasText(text))
     private fun pressIcon(label: String) = press(hasContentDescription(label))
@@ -164,14 +194,108 @@ class ScreensTest {
     }
 
     @Test
+    fun calendarCreatesOnTheChosenDay() {
+        val today = LocalDate.now()
+        val day = today.plusMonths(1).withDayOfMonth(15)
+        pressIcon("Calendário")
+        pressIcon("Próximo mês")
+        see(YearMonth.from(day).text().capitalized())
+        press(hasContentDescription(day.fullText(today), substring = true))
+        find("Novo lembrete neste dia")
+        press("Novo lembrete neste dia")
+        see("Novo lembrete")
+        seeStart("Toca ${day.atTime(8, 0).text(today)}")
+        press("À tarde")
+        seeStart("Toca ${day.atTime(14, 0).text(today)}")
+        field("O que você precisa lembrar?").performTextInput("Levar o gato ao veterinário")
+        press("Salvar")
+        gone("Novo lembrete")
+        find("Levar o gato ao veterinário")
+        pressIcon("Voltar")
+        find("Levar o gato ao veterinário")
+    }
+
+    @Test
+    fun holidayOpensTheCalendarAndCanBeHidden() {
+        val today = LocalDate.now()
+        val holiday = holidaysBetween(today, today.plusDays(7)).firstOrNull()
+        assumeTrue("Nenhum feriado nos próximos 7 dias", holiday != null)
+        find(holiday!!.name)
+        press(holiday.name)
+        see("Calendário")
+        find(holiday.date.text(today).capitalized())
+        pressIcon("Voltar")
+        pressIcon("Ajustes")
+        press("Mostrar na lista e avisar na véspera")
+        pressIcon("Voltar")
+        find("Trocar o filtro da água")
+        gone(holiday.name)
+    }
+
+    @Test
+    fun settingsStayAsChosen() {
+        pressIcon("Ajustes")
+        press("30 min")
+        see(hasText("30 min") and isSelected())
+        see("Começa")
+        press("Segurar as repetições")
+        gone("Começa")
+        pressIcon("Voltar")
+        pressIcon("Ajustes")
+        see(hasText("30 min") and isSelected())
+        gone("Começa")
+    }
+
+    @Test
+    fun riskLeadsToTheFix() {
+        val app = ui.activity.packageName
+        shell("dumpsys deviceidle whitelist -$app")
+        pressIcon("Feitos")
+        pressIcon("Voltar")
+        see("Os avisos podem falhar")
+        press("Conferir")
+        see("A economia de bateria pode atrasar os avisos")
+        see(hasText("Deixar sem restrição") and hasClickAction())
+        shell("dumpsys deviceidle whitelist +$app")
+        pressIcon("Voltar")
+        see("Atrasados")
+        gone("Os avisos podem falhar")
+    }
+
+    @Test
+    fun testReminderIsARealOne() {
+        pressIcon("Ajustes")
+        press("Os avisos estão funcionando?")
+        press("Testar agora")
+        seeStart("Toca às")
+        pressIcon("Voltar")
+        pressIcon("Voltar")
+        find("Teste do Lembrou")
+    }
+
+    @Test
+    fun snoozeFromTheNotification() {
+        see("Atrasados")
+        val late = runBlocking { ui.activity.alertEntry.reminders().open.first().first { it.title == "Pagar a luz" } }
+        ui.activity.startActivity(
+            Intent(ui.activity, SnoozeActivity::class.java).putExtra(Notifier.ID, late.id).putExtra(Notifier.DUE_AT, late.dueAt.toString()),
+        )
+        press("3 horas")
+        gone("Atrasados")
+    }
+
+    @Test
     fun categoryFromCreationToRemoval() {
-        pressIcon("Categorias")
+        pressIcon("Ajustes")
+        press("Categorias")
         press("Nova categoria")
         see("Nome da categoria")
         field("Nome da categoria").performTextInput("Carro")
         press("Salvar")
         gone("Salvar")
         see("Carro")
+        pressIcon("Voltar")
+        see("Avisos")
         pressIcon("Voltar")
         see("Todas")
         find("Carro", SemanticsProperties.HorizontalScrollAxisRange)
@@ -180,12 +304,15 @@ class ScreensTest {
         write("Trocar o óleo")
         press("Amanhã cedo")
         find("Trocar o óleo")
-        pressIcon("Categorias")
+        pressIcon("Ajustes")
+        press("Categorias")
         press("Carro")
         press("Excluir categoria")
         see("Excluir Carro?")
         press("Excluir")
         gone("Carro")
+        pressIcon("Voltar")
+        see("Avisos")
         pressIcon("Voltar")
         find("Trocar o óleo")
     }
@@ -206,5 +333,6 @@ class ScreensTest {
 
     private companion object {
         const val WAIT = 4_000L
+        const val STILL = 200L
     }
 }

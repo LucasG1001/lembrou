@@ -4,9 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
 import tech.gomeslab.lembrou.feature.reminder.domain.DayTimes
 import tech.gomeslab.lembrou.feature.reminder.domain.Draft
 import tech.gomeslab.lembrou.feature.reminder.domain.DraftProblem
+import tech.gomeslab.lembrou.feature.reminder.domain.ListItem
 import tech.gomeslab.lembrou.feature.reminder.domain.Repeat
 import tech.gomeslab.lembrou.feature.reminder.domain.RepeatUnit
 import tech.gomeslab.lembrou.feature.reminder.domain.Section
@@ -115,6 +117,19 @@ class ReminderRulesTest {
         assertEquals(at("2026-12-29T21:00"), saved.ringsAt)
     }
 
+    private fun ListItem.name() = when (this) {
+        is ListItem.Note -> "${reminder.id}"
+        is ListItem.DayOff -> holiday.name
+    }
+
+    @Test
+    fun `botoes de hora falam do dia escolhido`() {
+        fun labels(day: String?) = createOptions(at("2026-12-29T15:00"), DayTimes(), day?.let(::day)).map { it.label }
+        assertEquals(listOf("Em 1 hora", "Hoje à noite", "Amanhã cedo"), labels(null))
+        assertEquals(labels(null), labels("2026-12-30"))
+        assertEquals(listOf("Cedo", "À tarde", "À noite"), labels("2027-01-15"))
+    }
+
     @Test
     fun `secoes na ordem da tela`() {
         val items = listOf(
@@ -123,8 +138,11 @@ class ReminderRulesTest {
             reminder("2026-12-28T09:00", snoozed = "2026-12-29T19:00", id = 7),
         )
         assertEquals(
-            listOf(Section.LATE to listOf(6L, 3L), Section.TODAY to listOf(7L, 4L), Section.TOMORROW to listOf(2L), Section.WEEK to listOf(5L), Section.LATER to listOf(1L)),
-            sections(items, now).map { (section, list) -> section to list.map { it.id } },
+            listOf(
+                Section.LATE to listOf("6", "3"), Section.TODAY to listOf("7", "4"), Section.TOMORROW to listOf("2"),
+                Section.WEEK to listOf("Ano-novo", "5"), Section.LATER to listOf("1"),
+            ),
+            sections(items, holidaysBetween(now.toLocalDate(), now.toLocalDate().plusDays(7)), now).map { (section, list) -> section to list.map { it.name() } },
         )
     }
 

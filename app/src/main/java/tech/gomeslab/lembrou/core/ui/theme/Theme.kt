@@ -14,12 +14,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tech.gomeslab.lembrou.R
@@ -82,9 +84,10 @@ object Space {
 object Sizes {
     val tap = 48.dp
     val magnet = 28.dp
-    /** Cresce com a fonte, para as horas continuarem alinhadas. */
-    val time = 52.sp
     val content = 640.dp
+
+    /** Cabe "20:00" no tamanho em que o celular mostra as letras, para os ímãs continuarem alinhados. */
+    val time: Dp @Composable get() = with(LocalDensity.current) { MaterialTheme.typography.titleLarge.fontSize.toDp() * 2.6f }
 }
 
 val PaperShape = RoundedCornerShape(3.dp)

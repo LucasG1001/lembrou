@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -119,7 +121,7 @@ private fun CategorySheet(category: Category, onSave: (Category) -> Unit, onDele
     var edited by remember { mutableStateOf(category) }
     var deleting by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = palette.enamel) {
-        Column(Modifier.padding(horizontal = Space.lg).padding(bottom = Space.lg), Arrangement.spacedBy(Space.lg)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.lg).padding(bottom = Space.lg), Arrangement.spacedBy(Space.lg)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.base), verticalAlignment = Alignment.CenterVertically) {
                 Magnet(edited, size = 56.dp)
                 Field(edited.name, { if (it.length <= 24) edited = edited.copy(name = it) }, "Nome da categoria", singleLine = true)

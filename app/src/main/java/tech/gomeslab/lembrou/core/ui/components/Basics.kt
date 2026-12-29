@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -99,6 +101,13 @@ fun Choices(content: @Composable () -> Unit) =
 fun SectionTitle(text: String, modifier: Modifier = Modifier, color: Color = palette.ink) =
     Text(text, modifier.semantics { heading() }, color, style = MaterialTheme.typography.titleLarge)
 
+/** Título com o que é dele embaixo. */
+@Composable
+fun Group(title: String, content: @Composable () -> Unit) = Column(Modifier.padding(top = Space.sm), Arrangement.spacedBy(Space.md)) {
+    SectionTitle(title)
+    content()
+}
+
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier, color: Color = palette.faded, maxLines: Int = Int.MAX_VALUE) =
     Text(text, modifier, color, style = MaterialTheme.typography.bodyMedium, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
@@ -136,6 +145,16 @@ fun ValueRow(label: String, value: String, onClick: () -> Unit, modifier: Modifi
 ) {
     Text(label, Modifier.weight(1f), palette.faded, style = MaterialTheme.typography.bodyLarge)
     Text(value, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(PaperShape).background(palette.paper).toggleable(on, role = Role.Switch, onValueChange = onChange)
+        .heightIn(min = 56.dp).padding(horizontal = Space.base, vertical = Space.sm),
+    Arrangement.spacedBy(Space.base), Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f), palette.ink, style = MaterialTheme.typography.bodyLarge)
+    Switch(on, null)
 }
 
 @Composable
