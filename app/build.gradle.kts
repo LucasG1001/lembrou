@@ -55,6 +55,8 @@ ksp {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        // Comportamento padrão das próximas versões do Kotlin; evita um aviso por @AppScope.
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 
@@ -86,5 +88,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.espresso)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }

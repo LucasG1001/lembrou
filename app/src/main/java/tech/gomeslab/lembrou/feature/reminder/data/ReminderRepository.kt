@@ -80,10 +80,6 @@ class ReminderRepository @Inject constructor(
 
     suspend fun delete(reminder: Reminder) = change { dao.delete(reminder) }
 
-    suspend fun undoDelete(reminder: Reminder) = change { dao.insert(reminder) }
-
-    suspend fun forgetDone(entryId: Long): Int = dao.deleteDone(entryId)
-
     suspend fun save(category: Category) = change {
         if (category.id == 0L) dao.insert(category.copy(position = dao.nextCategoryPosition())) else dao.update(category).toLong()
     }

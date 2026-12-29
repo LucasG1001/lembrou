@@ -133,5 +133,10 @@ class ReminderRulesTest {
         assertEquals(listOf("Em 1 hora", "Hoje à noite", "Amanhã cedo"), createOptions(now, DayTimes()).map { it.label })
         assertEquals(listOf("30 min", "1 hora", "3 horas", "Amanhã cedo"), snoozeOptions(at("2026-12-29T21:00:40"), DayTimes()).map { it.label })
         assertEquals(at("2026-12-29T21:30"), snoozeOptions(at("2026-12-29T21:00:40"), DayTimes()).first().at)
+
+        // À 1h, "cedo" é daqui a 7 horas, não no outro dia.
+        val dawn = at("2026-12-29T01:00")
+        assertEquals(at("2026-12-29T08:00"), createOptions(dawn, DayTimes()).single { it.label == "Hoje cedo" }.at)
+        assertEquals(at("2026-12-29T08:00"), snoozeOptions(dawn, DayTimes()).single { it.label == "Hoje cedo" }.at)
     }
 }

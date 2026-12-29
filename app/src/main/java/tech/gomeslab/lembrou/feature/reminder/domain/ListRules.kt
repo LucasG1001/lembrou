@@ -35,6 +35,8 @@ private fun LocalDateTime.minute(): LocalDateTime = withSecond(0).withNano(0)
 private fun dayOptions(now: LocalDateTime, times: DayTimes): List<TimeOption> {
     val today = now.toLocalDate()
     return listOf(
+        // De madrugada, "amanhã cedo" seria só no outro dia: quem ainda não dormiu quer dizer hoje.
+        TimeOption("Hoje cedo", today.atTime(times.morning)),
         TimeOption("Hoje à tarde", today.atTime(times.afternoon)),
         TimeOption("Hoje à noite", today.atTime(times.evening)),
         TimeOption("Amanhã cedo", today.plusDays(1).atTime(times.morning)),

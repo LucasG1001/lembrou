@@ -1,0 +1,91 @@
+package tech.gomeslab.lembrou.feature.reminder.ui
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import tech.gomeslab.lembrou.core.di.AppScope
+import tech.gomeslab.lembrou.core.navigation.EditRoute
+import tech.gomeslab.lembrou.core.time.AppClock
+import tech.gomeslab.lembrou.feature.reminder.data.ReminderRepository
+import tech.gomeslab.lembrou.feature.reminder.domain.Category
+import tech.gomeslab.lembrou.feature.reminder.domain.DayTimes
+import tech.gomeslab.lembrou.feature.reminder.domain.Draft
+import tech.gomeslab.lembrou.feature.reminder.domain.DraftProblem
+import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
+import tech.gomeslab.lembrou.feature.reminder.domain.problem
+import tech.gomeslab.lembrou.feature.reminder.domain.toDraft
+import java.time.LocalDateTime
+import javax.inject.Inject
+
+data class EditState(
+    val draft: Draft,
+    val original: Reminder?,
+    val changed: Boolean,
+    val categories: List<Category>,
+    val now: LocalDateTime,
+    val times: DayTimes,
+    val problem: DraftProblem?,
+)
+
+@HiltViewModel
+class EditViewModel @Inject constructor(
+    private val handle: SavedStateHandle,
+    private val repository: ReminderRepository,
+    private val clock: AppClock,
+    @AppScope private val appScope: CoroutineScope,
+) : ViewModel() {
+    private val route = handle.toRoute<EditRoute>()
+    private val original = MutableStateFlow<Reminder?>(null)
+    private val first = MutableStateFlow<Draft?>(null)
+    private val draft = MutableStateFlow<Draft?>(null)
+
+    /** O problema só aparece depois da primeira tentativa de salvar. */
+    private val tried = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            val reminder = if (route.id == 0L) null else repository.reminder(route.id)
+            original.value = reminder
+            first.value = reminder?.toDraft() ?: Draft(route.title)
+            // O texto digitado sobrevive ao Android encerrar o app em segundo plano.
+            draft.value = handle.get<String>(DRAFT)?.let { Json.decodeFromString(Draft.serializer(), it) } ?: first.value
+        }
+    }
+
+    val state = combine(draft.filterNotNull(), original, repository.categories, clock.minutes, tried) { draft, original, categories, _, tried ->
+        val now = clock.now()
+        EditState(draft, original, draft != first.value, categories, now, DayTimes(), if (tried) draft.problem(now, original) else null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun change(value: Draft) {
+        draft.value = value
+        handle[DRAFT] = Json.encodeToString(Draft.serializer(), value)
+    }
+
+    /** Devolve se salvou. */
+    fun save(): Boolean {
+        tried.value = true
+        val value = draft.value ?: return false
+        if (value.problem(clock.now(), original.value) != null) return false
+        appScope.launch { repository.save(value, original.value?.id) }
+        return true
+    }
+
+    fun delete() { original.value?.let { appScope.launch { repository.delete(it) } } }
+
+    fun skip() { original.value?.let { appScope.launch { repository.skip(it.id, it.dueAt) } } }
+
+    private companion object {
+        const val DRAFT = "draft"
+    }
+}
