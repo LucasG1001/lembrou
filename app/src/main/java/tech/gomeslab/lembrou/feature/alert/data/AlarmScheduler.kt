@@ -56,15 +56,6 @@ open class AlarmScheduler @Inject constructor(@ApplicationContext private val co
             )
         }
 
-        /**
-         * Como tocar no ícone do app: volta para onde a pessoa estava. Montado à mão porque
-         * `getLaunchIntentForPackage` não acha a tela enquanto o celular não é desbloqueado pela primeira vez.
-         */
-        fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
-            FLAGS,
-        )
+        fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(context, 0, MainActivity.home(context), FLAGS)
     }
 }

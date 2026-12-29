@@ -34,6 +34,25 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Lembrou.Sheet" />
 
+        <activity
+            android:name=".feature.widget.QuickAddActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Lembrou.Sheet"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
+        <receiver
+            android:name=".feature.widget.WidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
         <!-- directBootAware: avisam mesmo se o celular reiniciar e ninguém digitar a senha. -->
         <receiver
             android:name=".feature.alert.AlertReceiver"

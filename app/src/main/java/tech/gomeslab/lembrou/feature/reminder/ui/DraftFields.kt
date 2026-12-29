@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,14 +57,14 @@ private enum class Picking { DATE, TIME, UNTIL }
 
 private val EARLY = listOf(10, 30, 60, 24 * 60, 7 * 24 * 60)
 
-/** Todos os campos de um lembrete, para criar, editar e conferir o que o Gemini entendeu. */
+/** Todos os campos de um lembrete, para criar e editar. */
 @Composable
-fun DraftFields(draft: Draft, onChange: (Draft) -> Unit, categories: List<Category>, now: LocalDateTime, times: DayTimes) {
+fun DraftFields(draft: Draft, onChange: (Draft) -> Unit, categories: List<Category>, now: LocalDateTime, times: DayTimes, titleFocus: FocusRequester) {
     var picking by remember { mutableStateOf<Picking?>(null) }
     val today = now.toLocalDate()
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Field(draft.title, { onChange(draft.copy(title = it)) }, "O que você precisa lembrar?", style = MaterialTheme.typography.headlineSmall)
+        Field(draft.title, { onChange(draft.copy(title = it)) }, "O que você precisa lembrar?", Modifier.focusRequester(titleFocus), MaterialTheme.typography.headlineSmall)
         Field(draft.note, { onChange(draft.copy(note = it)) }, "Detalhes (opcional)")
     }
 

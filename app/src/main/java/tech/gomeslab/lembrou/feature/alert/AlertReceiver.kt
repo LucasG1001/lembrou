@@ -1,43 +1,19 @@
 package tech.gomeslab.lembrou.feature.alert
 
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import tech.gomeslab.lembrou.core.di.AppScope
-import tech.gomeslab.lembrou.core.time.AppClock
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import tech.gomeslab.lembrou.core.di.work
 import tech.gomeslab.lembrou.feature.alert.data.AlarmScheduler
-import tech.gomeslab.lembrou.feature.alert.data.AlertSync
 import tech.gomeslab.lembrou.feature.alert.data.Notifier
 import tech.gomeslab.lembrou.feature.alert.data.Slot
-import tech.gomeslab.lembrou.feature.reminder.data.ReminderRepository
-import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
+import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-
-@EntryPoint
-@InstallIn(SingletonComponent::class)
-interface AlertEntryPoint {
-    fun alerts(): AlertSync
-    fun reminders(): ReminderRepository
-    fun settings(): SettingsStore
-    fun clock(): AppClock
-    @AppScope fun scope(): CoroutineScope
-}
-
-val Context.alertEntry: AlertEntryPoint get() = EntryPointAccessors.fromApplication(applicationContext, AlertEntryPoint::class.java)
-
-/** Segura o celular acordado até o trabalho terminar. */
-private fun BroadcastReceiver.work(context: Context, block: suspend AlertEntryPoint.() -> Unit) {
-    val entry = context.alertEntry
-    val result = goAsync()
-    entry.scope().launch { try { entry.block() } finally { result.finish() } }
-}
 
 /** Acorda com os alarmes, com o celular ligando, com o app atualizado e com a hora trocada. */
 class AlertReceiver : BroadcastReceiver() {
@@ -49,7 +25,7 @@ class AlertReceiver : BroadcastReceiver() {
     }
 }
 
-/** Botões da notificação. Funcionam com a tela bloqueada e sem abrir o app. */
+/** Botões da notificação e ímãs do widget. Funcionam sem abrir o app. */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(Notifier.ID, 0)
@@ -58,6 +34,11 @@ class ActionReceiver : BroadcastReceiver() {
             when (intent.action) {
                 DONE -> reminders().done(id, due)
                 HOUR -> reminders().snooze(id, due, clock().now().truncatedTo(ChronoUnit.MINUTES).plusHours(1))
+                WIDGET_DONE -> {
+                    val title = reminders().reminder(id)?.title
+                    // No widget não há Desfazer: a mensagem diz o que foi marcado, para um toque sem querer não passar batido.
+                    if (reminders().done(id, due) != null) withContext(Dispatchers.Main) { Toast.makeText(context, "Feito: $title", Toast.LENGTH_LONG).show() }
+                }
             }
         }
     }
@@ -65,5 +46,11 @@ class ActionReceiver : BroadcastReceiver() {
     companion object {
         const val DONE = "DONE"
         const val HOUR = "HOUR"
+        const val WIDGET_DONE = "WIDGET_DONE"
+
+        fun intent(context: Context, action: String, reminder: Reminder): PendingIntent = PendingIntent.getBroadcast(
+            context, reminder.id.toInt(), Notifier.about(context, reminder, ActionReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
     }
 }

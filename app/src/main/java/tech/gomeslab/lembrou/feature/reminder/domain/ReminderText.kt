@@ -61,13 +61,13 @@ private fun span(from: LocalDateTime, to: LocalDateTime): String {
 fun aheadText(at: LocalDateTime, now: LocalDateTime): String =
     if (Duration.between(now, at).toMinutes() < 1) "agora" else "daqui a ${span(now, at)}"
 
+/** "era às 9:00" ou "era ontem, 9:00" */
+fun wasText(at: LocalDateTime, today: LocalDate): String =
+    if (at.toLocalDate() == today) "era ${if (at.hour == 1) "à" else "às"} ${at.toLocalTime().text()}" else "era ${at.text(today)}"
+
 /** "era às 9:00, há 20 min" ou "era ontem, 9:00, há 14 horas" */
-fun lateText(at: LocalDateTime, now: LocalDateTime): String {
-    val today = now.toLocalDate()
-    val time = at.toLocalTime()
-    val was = if (at.toLocalDate() == today) "era ${if (time.hour == 1) "à" else "às"} ${time.text()}" else "era ${at.text(today)}"
-    return if (Duration.between(at, now).toMinutes() < 1) "agora" else "$was, há ${span(at, now)}"
-}
+fun lateText(at: LocalDateTime, now: LocalDateTime): String =
+    if (Duration.between(at, now).toMinutes() < 1) "agora" else "${wasText(at, now.toLocalDate())}, há ${span(at, now)}"
 
 fun Repeat.text(start: LocalDate, today: LocalDate): String {
     val days = weekdays.ifEmpty { setOf(start.dayOfWeek) }.sorted()

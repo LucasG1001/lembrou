@@ -9,8 +9,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import tech.gomeslab.lembrou.core.di.appEntry
 import tech.gomeslab.lembrou.core.ui.theme.LembrouTheme
-import tech.gomeslab.lembrou.feature.alert.alertEntry
 import tech.gomeslab.lembrou.feature.alert.data.Notifier
 import tech.gomeslab.lembrou.feature.reminder.domain.DayTimes
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
@@ -21,7 +21,7 @@ class SnoozeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val entry = alertEntry
+        val entry = appEntry
         val id = intent.getLongExtra(Notifier.ID, 0)
         val due = intent.getStringExtra(Notifier.DUE_AT)
         fun change(block: suspend () -> Unit) { entry.scope().launch { block() } }

@@ -101,12 +101,12 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(moment, reminder.note).filter { it.isNotEmpty() }.joinToString("\n")))
             .setSubText(category?.name)
             .addExtras(mark(RING, at.toString()))
-            .addAction(0, "Feito", broadcast(ActionReceiver.DONE, reminder))
+            .addAction(0, "Feito", ActionReceiver.intent(context, ActionReceiver.DONE, reminder))
             .apply {
                 // Adiar um aviso antecipado mudaria a hora do próprio lembrete; ali só cabe dar como feito.
                 if (!early) {
-                    addAction(0, "Em 1 hora", broadcast(ActionReceiver.HOUR, reminder))
-                    addAction(0, "Adiar", PendingIntent.getActivity(context, reminder.id.toInt(), about(reminder, SnoozeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), FLAGS))
+                    addAction(0, "Em 1 hora", ActionReceiver.intent(context, ActionReceiver.HOUR, reminder))
+                    addAction(0, "Adiar", PendingIntent.getActivity(context, reminder.id.toInt(), about(context, reminder, SnoozeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), FLAGS))
                     setGroup(LATE)
                 }
             }
@@ -127,13 +127,7 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
         .setGroup(LATE).setGroupSummary(true).setSilent(true)
         .build()
 
-    private fun about(reminder: Reminder, target: Class<*>) = Intent(context, target)
-        .setData("lembrou:${reminder.id}".toUri()).putExtra(ID, reminder.id).putExtra(DUE_AT, reminder.dueAt.toString())
-
     private fun mark(key: String, value: String) = Bundle().apply { putString(key, value) }
-
-    private fun broadcast(action: String, reminder: Reminder) =
-        PendingIntent.getBroadcast(context, reminder.id.toInt(), about(reminder, ActionReceiver::class.java).setAction(action), FLAGS)
 
     companion object {
         const val DUE = "due"
@@ -148,5 +142,9 @@ class Notifier @Inject constructor(@ApplicationContext private val context: Cont
         private const val RING = "ring"
         private const val TOLD_ON = "told_on"
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+
+        /** Diz qual lembrete e qual vez dele: um toque atrasado não pode valer para a vez seguinte. */
+        fun about(context: Context, reminder: Reminder, target: Class<*>): Intent = Intent(context, target)
+            .setData("lembrou:${reminder.id}".toUri()).putExtra(ID, reminder.id).putExtra(DUE_AT, reminder.dueAt.toString())
     }
 }

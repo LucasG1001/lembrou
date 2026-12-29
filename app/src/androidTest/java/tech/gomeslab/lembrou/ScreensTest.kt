@@ -2,7 +2,9 @@ package tech.gomeslab.lembrou
 
 import android.content.Intent
 import android.os.SystemClock
+import android.view.WindowInsets
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsPropertyKey
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -32,13 +35,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
-import tech.gomeslab.lembrou.feature.alert.alertEntry
+import tech.gomeslab.lembrou.core.di.appEntry
 import tech.gomeslab.lembrou.feature.alert.data.Notifier
 import tech.gomeslab.lembrou.feature.alert.ui.SnoozeActivity
 import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
 import tech.gomeslab.lembrou.feature.reminder.domain.capitalized
 import tech.gomeslab.lembrou.feature.reminder.domain.fullText
 import tech.gomeslab.lembrou.feature.reminder.domain.text
+import tech.gomeslab.lembrou.feature.widget.QuickAddActivity
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -53,36 +57,42 @@ class ScreensTest {
     @get:Rule(order = 1)
     val ui = createAndroidComposeRule<MainActivity>()
 
-    private fun shown(what: SemanticsMatcher) = ui.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+    /** Na troca de uma tela por outra há um instante sem nenhuma. */
+    private fun nodes(what: SemanticsMatcher) = ui.onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false)
+    private fun shown(what: SemanticsMatcher) = nodes(what).isNotEmpty()
     private fun see(what: SemanticsMatcher) = waitFor("Não apareceu: ${what.description}") { shown(what) }
     private fun see(text: String) = see(hasText(text))
     private fun seeStart(text: String) = see(hasText(text, substring = true))
-    private fun gone(text: String) = waitFor("Não sumiu: $text") { !shown(hasText(text)) }
+    private fun gone(text: String) = waitFor("Não sumiu: $text") { shown(isRoot()) && !shown(hasText(text)) }
 
     /** Se falhar, a mensagem conta o que estava na tela. */
     private fun waitFor(problem: String, done: () -> Boolean) = try {
         ui.waitUntil(problem, WAIT, done)
     } catch (e: ComposeTimeoutException) {
-        val texts = ui.onAllNodes(keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().flatMap { it.config[SemanticsProperties.Text] }
+        val texts = nodes(keyIsDefined(SemanticsProperties.Text)).flatMap { it.config[SemanticsProperties.Text] }
         throw AssertionError("$problem. Na tela: ${texts.joinToString(" | ")}", e)
     }
 
     private fun press(what: SemanticsMatcher) {
         see(what and hasClickAction())
         val target = ui.onAllNodes(what and hasClickAction()).onFirst()
-        // Só rola quem está numa página com rolagem; o teclado fechando pode ter coberto o botão.
+        // Primeiro o teclado: abrindo depois da rolagem, ele cobriria o botão.
+        if (shown(hasSetTextAction() and isFocused())) waitKeyboard(target)
+        // Só rola quem está numa página com rolagem.
         runCatching { target.performScrollTo() }
-        if (shown(hasSetTextAction() and isFocused())) settle(target)
         target.performClick()
     }
 
-    /** O teclado abre e fecha fora do relógio do teste e empurra a tela: só toca no que já parou. */
-    private fun settle(target: SemanticsNodeInteraction) {
-        var place = Rect.Zero
+    /** O teclado abre fora do relógio do teste e empurra a tela: espera aparecer e tudo parar no lugar. */
+    private fun waitKeyboard(target: SemanticsNodeInteraction) {
+        val window = (target.fetchSemanticsNode().root as ViewRootForTest).view
+        // Pode não vir, com outra janela por cima da que tem o campo.
+        runCatching { ui.waitUntil(KEYBOARD) { window.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true } }
+        var places = emptyList<Rect>()
         var since = 0L
         waitFor("Não parou de se mexer") {
-            val now = target.fetchSemanticsNode().boundsInWindow
-            if (now != place) { place = now; since = SystemClock.uptimeMillis() }
+            val now = nodes(hasClickAction()).map { it.boundsInWindow }
+            if (now != places) { places = now; since = SystemClock.uptimeMillis() }
             SystemClock.uptimeMillis() - since > STILL
         }
     }
@@ -276,12 +286,50 @@ class ScreensTest {
     @Test
     fun snoozeFromTheNotification() {
         see("Atrasados")
-        val late = runBlocking { ui.activity.alertEntry.reminders().open.first().first { it.title == "Pagar a luz" } }
+        val late = runBlocking { ui.activity.appEntry.reminders().open.first().first { it.title == "Pagar a luz" } }
         ui.activity.startActivity(
             Intent(ui.activity, SnoozeActivity::class.java).putExtra(Notifier.ID, late.id).putExtra(Notifier.DUE_AT, late.dueAt.toString()),
         )
         press("3 horas")
         gone("Atrasados")
+    }
+
+    @Test
+    fun quickAddWritesOverTheHomeScreen() {
+        see("Atrasados")
+        ui.activity.startActivity(Intent(ui.activity, QuickAddActivity::class.java))
+        see(hasSetTextAction() and isFocused())
+        write("Comprar pilhas")
+        press("Amanhã cedo")
+        see("Atrasados")
+        find("Comprar pilhas")
+        ui.activity.startActivity(Intent(ui.activity, QuickAddActivity::class.java))
+        see(hasSetTextAction() and isFocused())
+        write("Renovar o seguro")
+        press("Escolher")
+        see("Novo lembrete")
+        see("Renovar o seguro")
+    }
+
+    @Test
+    fun widgetOpensTheRightScreenOnce() {
+        see("Atrasados")
+        val late = runBlocking { ui.activity.appEntry.reminders().open.first().first { it.title == "Pagar a luz" } }
+        repeat(2) {
+            ui.activity.startActivity(MainActivity.edit(ui.activity, late.id))
+            see("Lembrete")
+        }
+        pressIcon("Voltar")
+        see("Atrasados")
+        gone("Lembrete")
+        ui.activity.startActivity(MainActivity.calendar(ui.activity))
+        see("Calendário")
+        pressIcon("Voltar")
+        see("Atrasados")
+        // Excluído enquanto o widget ainda mostrava.
+        ui.activity.startActivity(MainActivity.edit(ui.activity, 999_999))
+        see("Atrasados")
+        gone("Lembrete")
     }
 
     @Test
@@ -334,5 +382,7 @@ class ScreensTest {
     private companion object {
         const val WAIT = 4_000L
         const val STILL = 200L
+        /** Tempo para o teclado aparecer num celular ocupado. */
+        const val KEYBOARD = 1_500L
     }
 }

@@ -9,8 +9,10 @@ import tech.gomeslab.lembrou.core.data.AppDatabase
 import tech.gomeslab.lembrou.core.time.AppClock
 import tech.gomeslab.lembrou.feature.alert.domain.planHoliday
 import tech.gomeslab.lembrou.feature.alert.domain.planRound
+import tech.gomeslab.lembrou.feature.calendar.domain.holidaysBetween
 import tech.gomeslab.lembrou.feature.settings.data.AlertLog
 import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
+import tech.gomeslab.lembrou.feature.widget.WidgetUpdater
 import java.time.Instant
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -28,6 +30,7 @@ class AlertSync @Inject constructor(
     private val clock: AppClock,
     private val alarms: AlarmScheduler,
     private val notifier: Notifier,
+    private val widget: WidgetUpdater,
 ) {
     private val mutex = Mutex()
 
@@ -62,7 +65,8 @@ class AlertSync @Inject constructor(
         alarms.arm(Slot.HOLIDAY, holiday?.next?.atZone(zone)?.toInstant())
         alarms.arm(Slot.DAILY, local.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant())
 
-        notifier.update(round.alerts, open, dao.categoriesNow().associateBy { it.id }, holiday?.alert, local)
+        val categories = dao.categoriesNow().associateBy { it.id }
+        notifier.update(round.alerts, open, categories, holiday?.alert, local)
 
         // Só conta como avisado depois de mostrar: se morrer antes, toca de novo em vez de se perder.
         holiday?.alert?.let { settings.told(it.date) }
@@ -71,5 +75,10 @@ class AlertSync @Inject constructor(
             val due = round.alerts.minOf { it.at }.coerceAtMost(now)
             settings.log(AlertLog(due.toEpochMilli(), now.toEpochMilli() - due.toEpochMilli()))
         }
+
+        val today = local.toLocalDate()
+        val holidays = if (current.holidays) holidaysBetween(today, today.plusDays(7)) else emptyList()
+        // Enfeite não pode derrubar aviso.
+        runCatching { widget.show(open, categories, holidays, local) }.onFailure { Log.w("Lembrou", "O widget não foi atualizado", it) }
     }
 }

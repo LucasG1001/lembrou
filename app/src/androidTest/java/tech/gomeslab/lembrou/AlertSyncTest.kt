@@ -2,8 +2,6 @@ package tech.gomeslab.lembrou
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.content.Context
-import android.content.ContextWrapper
 import android.service.notification.StatusBarNotification
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,8 +17,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.gomeslab.lembrou.core.data.AppDatabase
+import tech.gomeslab.lembrou.core.di.appEntry
 import tech.gomeslab.lembrou.core.time.AppClock
-import tech.gomeslab.lembrou.feature.alert.alertEntry
 import tech.gomeslab.lembrou.feature.alert.data.AlarmScheduler
 import tech.gomeslab.lembrou.feature.alert.data.AlertSync
 import tech.gomeslab.lembrou.feature.alert.data.Notifier
@@ -30,12 +28,10 @@ import tech.gomeslab.lembrou.feature.reminder.domain.Draft
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import tech.gomeslab.lembrou.feature.reminder.domain.Repeat
 import tech.gomeslab.lembrou.feature.reminder.domain.RepeatUnit
-import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
-import java.io.File
+import tech.gomeslab.lembrou.feature.widget.WidgetUpdater
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-import java.util.UUID
 
 /** A rodada inteira com banco e notificações de verdade; só o relógio e os alarmes são de mentira. */
 @RunWith(AndroidJUnit4::class)
@@ -59,14 +55,9 @@ class AlertSyncTest {
 
         override fun armSafety(attempt: Int) { safety = true }
     }
-    private val settings = SettingsStore(object : ContextWrapper(context) {
-        // Pasta própria: o arquivo de ajustes do app pode estar aberto neste mesmo processo.
-        private val folder = File(context.cacheDir, "avisos-${UUID.randomUUID()}")
-        override fun createDeviceProtectedStorageContext(): Context = this
-        override fun getFilesDir() = folder
-    })
+    private val settings = freshSettings(context)
     private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(AppDatabase.FirstCategories).build()
-    private val sync = AlertSync(db, settings, clock, alarms, Notifier(context))
+    private val sync = AlertSync(db, settings, clock, alarms, Notifier(context), WidgetUpdater(context))
     private val repository = ReminderRepository(db, clock) { sync.sync() }
 
     private fun at(text: String) = LocalDateTime.parse(text)
@@ -214,7 +205,7 @@ class AlertSyncTest {
     @Test
     fun botoesDaNotificacaoFuncionamSemAbrirOApp() = runBlocking {
         fillSamples()
-        val app = context.alertEntry
+        val app = context.appEntry
         val due = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES).minusMinutes(1)
         // Direto no banco, porque o app não deixa criar lembrete no passado.
         val file = AppDatabase.open(context)

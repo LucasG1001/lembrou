@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.gomeslab.lembrou.R
@@ -33,7 +35,11 @@ import java.time.LocalDateTime
 @Composable
 fun EditScreen(onBack: () -> Unit, viewModel: EditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
+    LaunchedEffect(missing) { if (missing) onBack() }
     val current = state ?: return
+    val titleFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (current.original == null && current.draft.title.isEmpty()) titleFocus.requestFocus() }
     var leaving by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val back = { if (current.changed) leaving = true else onBack() }
@@ -48,7 +54,7 @@ fun EditScreen(onBack: () -> Unit, viewModel: EditViewModel = hiltViewModel()) {
             PrimaryButton("Salvar", { if (viewModel.save()) onBack() }, Modifier.fillMaxWidth())
         },
     ) {
-        DraftFields(current.draft, viewModel::change, current.categories, current.now, current.times)
+        DraftFields(current.draft, viewModel::change, current.categories, current.now, current.times, titleFocus)
         if (current.original?.repeat != null && !current.changed) {
             SecondaryButton("Pular esta vez", { viewModel.skip(); onBack() }, Modifier.fillMaxWidth())
         }

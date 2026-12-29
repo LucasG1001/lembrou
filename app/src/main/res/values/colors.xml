@@ -1,3 +1,9 @@
 <resources>
     <color name="icon_background">#14302F</color>
+    <!-- As mesmas de Theme.kt, para onde o Compose não chega: fundo da janela e widget. Um teste confere. -->
+    <color name="background">#E1ECE9</color>
+    <color name="ink">#14302F</color>
+    <color name="faded">#4C6664</color>
+    <color name="late">#C8102E</color>
+    <color name="on_ink">#FFFFFF</color>
 </resources>

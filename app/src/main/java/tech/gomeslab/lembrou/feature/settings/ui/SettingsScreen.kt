@@ -1,5 +1,7 @@
 package tech.gomeslab.lembrou.feature.settings.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +37,7 @@ import tech.gomeslab.lembrou.feature.alert.ui.soundSettings
 import tech.gomeslab.lembrou.feature.reminder.domain.text
 import tech.gomeslab.lembrou.feature.settings.data.Settings
 import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
+import tech.gomeslab.lembrou.feature.widget.WidgetReceiver
 import java.time.LocalTime
 import javax.inject.Inject
 
@@ -101,7 +104,15 @@ fun SettingsScreen(onBack: () -> Unit, onCheck: () -> Unit, onCategories: () -> 
             Muted("O aviso toca uma vez só, no horário de Cedo.")
         }
         Group("Horários dos botões") { Times(Moment.MORNING, Moment.AFTERNOON, Moment.EVENING) }
-        Group("Organização") { ValueRow("Categorias", "Mudar", onCategories) }
+        Group("Organização") {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ValueRow("Categorias", "Mudar", onCategories)
+                val widgets = remember { AppWidgetManager.getInstance(context) }
+                if (remember { widgets.isRequestPinAppWidgetSupported }) ValueRow("Widget na tela inicial", "Adicionar", {
+                    widgets.requestPinAppWidget(ComponentName(context, WidgetReceiver::class.java), null, null)
+                })
+            }
+        }
     }
 
     picking?.let { moment ->

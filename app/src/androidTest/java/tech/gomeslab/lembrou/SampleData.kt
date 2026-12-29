@@ -1,6 +1,8 @@
 package tech.gomeslab.lembrou
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,15 +12,18 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import tech.gomeslab.lembrou.core.data.AppDatabase
-import tech.gomeslab.lembrou.feature.alert.alertEntry
+import tech.gomeslab.lembrou.core.di.appEntry
 import tech.gomeslab.lembrou.feature.reminder.domain.DoneEntry
 import tech.gomeslab.lembrou.feature.reminder.domain.Reminder
 import tech.gomeslab.lembrou.feature.reminder.domain.Repeat
 import tech.gomeslab.lembrou.feature.reminder.domain.RepeatUnit
 import tech.gomeslab.lembrou.feature.settings.data.Settings
+import tech.gomeslab.lembrou.feature.settings.data.SettingsStore
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 private const val FIRST_CATEGORIES = 5
 
@@ -33,11 +38,18 @@ fun allowAlerts() {
     shell("dumpsys deviceidle whitelist +$name")
 }
 
+/** Ajustes numa pasta própria: o arquivo do app pode estar aberto neste mesmo processo. */
+fun freshSettings(context: Context) = SettingsStore(object : ContextWrapper(context) {
+    private val folder = File(context.cacheDir, "ajustes-${UUID.randomUUID()}")
+    override fun createDeviceProtectedStorageContext(): Context = this
+    override fun getFilesDir() = folder
+})
+
 /** Troca tudo o que há no app de teste (.debug) pelos mesmos exemplos de sempre. */
 fun fillSamples() = runBlocking {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     allowAlerts()
-    context.alertEntry.settings().update { Settings() }
+    context.appEntry.settings().update { Settings() }
     val db = AppDatabase.open(context)
     val dao = db.reminders()
     dao.openNow().forEach { dao.delete(it) }

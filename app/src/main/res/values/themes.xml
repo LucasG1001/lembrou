@@ -1,5 +1,4 @@
 <resources>
-    <color name="background">#E1ECE9</color>
     <style name="Theme.Lembrou" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
     </style>

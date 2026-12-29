@@ -1,0 +1,7 @@
+<resources>
+    <color name="background">#122628</color>
+    <color name="ink">#E6F0ED</color>
+    <color name="faded">#9DB5B1</color>
+    <color name="late">#FF8078</color>
+    <color name="on_ink">#122628</color>
+</resources>

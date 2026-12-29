@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -56,9 +57,15 @@ class EditViewModel @Inject constructor(
     /** O problema só aparece depois da primeira tentativa de salvar. */
     private val tried = MutableStateFlow(false)
 
+    /** Excluído em outro lugar enquanto o widget ainda mostrava. */
+    private val _missing = MutableStateFlow(false)
+    val missing = _missing.asStateFlow()
+
     init {
         viewModelScope.launch {
             val reminder = if (route.id == 0L) null else repository.reminder(route.id)
+            _missing.value = route.id != 0L && reminder == null
+            if (_missing.value) return@launch
             original.value = reminder
             first.value = reminder?.toDraft() ?: newDraft()
             // O texto digitado sobrevive ao Android encerrar o app em segundo plano.
